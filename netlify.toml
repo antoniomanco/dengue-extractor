@@ -1,0 +1,8 @@
+# Configuración para Netlify
+[build]
+  publish = "interactivo"   # la página del interactivo queda en la raíz del sitio
+  command = "npm install"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["parser.js"]
