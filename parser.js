@@ -181,6 +181,12 @@ function resumir(d) {
   return {
     fuente: d.fuente, url: d.url, corte: d.corte, extraido_en: d.extraido_en,
     nacional: { ...pag(d.nacional), por_departamento: d.nacional.por_departamento, por_sexo: d.nacional.por_sexo, por_etapa_de_vida: d.nacional.por_etapa_de_vida },
+    // Distritos en formato compacto para el buscador: [departamento, provincia, distrito, casos, incidencia, fallecidos, en_investigacion]
+    distritos: (d.nacional.por_distrito || []).map((f) => {
+      const v = Object.values(f);
+      const nom = String(v[2]);
+      return [v[0], v[1], nom.replace(/\s*\*+\s*$/, ''), v[3], v[4], v[5], /\*\*/.test(nom) ? 1 : 0];
+    }),
     departamentos: Object.fromEntries(Object.entries(d.departamentos).map(([k, v]) => [k, pag(v)])),
     diris: Object.fromEntries(Object.entries(d.diris).map(([k, v]) => [k, pag(v)])),
   };
