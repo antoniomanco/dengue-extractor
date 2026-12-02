@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dengue en el Perú: casos y fallecidos actualizados</title>
+<style>
+  .viz-root{
+    color-scheme:light;
+    --surface-0:#fbf5f5; --surface-1:#ffffff; --border:#ecd9db;
+    --text-primary:#191919; --text-secondary:#5c5c5c; --grid:#e6e6e3;
+    --accent:#b3261e; --focus:#1f5fbf; --rojo:#c8102e; --rojo-osc:#9e0b22; --rojo-suave:#fdeef0; --titulo:#a00d22;
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600; --series-5:#ee7fac;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:where(:not([data-theme="light"])) .viz-root{
+      color-scheme:dark;
+      --surface-0:#140e0f; --surface-1:#1d1617; --border:#3a2a2c;
+      --text-primary:#efefef; --text-secondary:#a6a6a6; --grid:#2c2c2c;
+      --accent:#ff8a80; --focus:#8ab4ff; --rojo:#8f0d1f; --rojo-osc:#5e0814; --rojo-suave:#2a1216; --titulo:#ff9aa6;
+      --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#d28e05; --series-5:#e24d8b;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:1rem;line-height:1.5}
+  .viz-root{background:var(--surface-0);color:var(--text-primary);min-height:100vh;padding:0 0 3rem}
+  .barra-logos{background:#fff;border-bottom:4px solid var(--rojo)}
+  .barra-logos .wrap{padding-top:.85rem;padding-bottom:.85rem}
+  .banda{background:linear-gradient(120deg,var(--rojo) 0%,var(--rojo-osc) 100%);color:#fff;padding:1.75rem 0 1.5rem}
+  .banda h1{color:#fff}
+  .banda .sub{color:rgba(255,255,255,.92)}
+  .banda .meta{color:rgba(255,255,255,.9);margin-bottom:0}
+  .banda .meta strong{color:#fff}
+  .banda .estado::before{color:#fff}
+  .banda .estado[data-estado="error"]::before{color:#ffd0d6}
+  .banda :focus-visible{outline-color:#fff}
+  main.wrap{padding-top:.25rem}
+  h2{color:var(--titulo)}
+  .wrap{max-width:1040px;margin:0 auto;padding-left:1rem;padding-right:1rem}
+  h1{font-size:clamp(1.5rem,3.5vw,2.1rem);line-height:1.2;margin:0 0 .4rem}
+  h2{font-size:1.2rem;margin:0 0 .25rem}
+  p{margin:.25rem 0}
+  .sub{color:var(--text-secondary);max-width:65ch}
+  .meta{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin:1rem 0;font-size:.9rem;color:var(--text-secondary)}
+  .meta strong{color:var(--text-primary)}
+  .estado::before{content:"●";margin-right:.35rem;color:#1b8a3a}
+  .estado[data-estado="error"]::before{color:var(--accent)}
+  .card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-top:1rem}
+  .controles{display:flex;flex-wrap:wrap;align-items:end;gap:1rem}
+  label{font-weight:600;display:block;margin-bottom:.25rem}
+  select{font:inherit;padding:.55rem .75rem;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);min-width:16rem}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin:1rem 0 0;padding:0}
+  .kpi{border:1px solid var(--border);border-radius:10px;padding:.8rem 1rem;margin:0}
+  .kpi dt{font-size:.85rem;color:var(--text-secondary)}
+  .kpi dd{margin:0;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi.destacado dd{font-size:2rem}
+  .kpi.destacado{background:var(--rojo-suave);border-color:var(--border)}
+  .leyenda{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.75rem 0;padding:0;border:0}
+  .leyenda legend{font-weight:600;margin-bottom:.25rem;padding:0}
+  .leyenda label{display:inline-flex;align-items:center;gap:.4rem;font-weight:400;cursor:pointer;margin:0}
+  .leyenda input{width:1.1rem;height:1.1rem;margin:0}
+  .muestra-linea{display:inline-block;width:24px;height:0;border-top:3px solid}
+  .grafico{position:relative}
+  .grafico svg{display:block;width:100%;height:auto}
+  .grafico svg text{fill:var(--text-secondary);font-size:12px;font-family:inherit}
+  .grafico:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:6px}
+  .tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem;font-size:.85rem;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:170px;display:none}
+  .tip b{display:block;margin-bottom:.2rem}
+  .tip .fila{display:flex;justify-content:space-between;gap:1rem;font-variant-numeric:tabular-nums}
+  .tip .fila span:first-child{display:inline-flex;align-items:center;gap:.35rem}
+  .punto{display:inline-block;width:9px;height:9px;border-radius:50%}
+  .ayuda{font-size:.85rem;color:var(--text-secondary)}
+  details{margin-top:.75rem}
+  summary{cursor:pointer;font-weight:600;padding:.25rem 0}
+  .tabla-scroll{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}
+  table{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+  caption{text-align:left;font-weight:600;padding:.5rem .75rem;caption-side:top}
+  th,td{padding:.45rem .75rem;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{position:sticky;top:0;background:var(--surface-1);z-index:1}
+  th button{font:inherit;font-weight:600;background:none;border:0;color:inherit;cursor:pointer;padding:0;display:inline-flex;gap:.3rem;align-items:center}
+  th[aria-sort="ascending"] button::after{content:"▲";font-size:.7em}
+  th[aria-sort="descending"] button::after{content:"▼";font-size:.7em}
+  tr.total td{font-weight:700}
+  .barra{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:var(--rojo);vertical-align:middle;margin-right:.5rem}
+  .celda-barra{text-align:left;min-width:160px}
+  .dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:1rem}
+  .dos>*,.card{min-width:0}
+  body{overflow-x:clip}
+  @media(max-width:600px){.card{padding:1rem}.kpi dd{font-size:1.35rem}.kpi.destacado dd{font-size:1.7rem}th,td{padding:.4rem .5rem}.celda-barra{min-width:120px}select{min-width:0;width:100%}}
+  .fuente{font-size:.85rem;color:var(--text-secondary);margin-top:1.5rem}
+  .fuente a{color:inherit}
+  .marcas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1.5rem}
+  .marcas .fuente-logo{color:#5c5c5c}
+  .marcas .medios{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap}
+  .marcas img{display:block;height:auto;max-width:100%}
+  .marcas .logo-andina{height:40px;width:auto}
+  .marcas .logo-peruano{height:38px;width:auto}
+  .marcas .fuente-logo{display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--text-secondary)}
+  .marcas .logo-minsa{height:44px;width:auto;border-radius:4px}
+  .buscador{display:flex;flex-direction:column;gap:.35rem;max-width:32rem}
+  .buscador input{font:inherit;font-size:1rem;padding:.65rem .85rem;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);width:100%;min-height:44px}
+  .buscador input::placeholder{color:var(--text-secondary)}
+  .resultado-info{font-size:.9rem;color:var(--text-secondary);margin:.6rem 0 0}
+  mark{background:#ffe08a;color:inherit;border-radius:2px;padding:0 1px}
+  @media (prefers-color-scheme: dark){mark{background:#6b5300}}
+  .etq-inv{font-size:.75rem;color:var(--text-secondary);margin-left:.35rem}
+  @media(max-width:600px){.marcas .logo-andina{height:32px}.marcas .logo-peruano{height:30px}.marcas .logo-minsa{height:36px}}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .aviso{background:#fff4e5;color:#5a3700;border-radius:8px;padding:.6rem .9rem;font-size:.9rem;margin-top:.75rem}
+  @media (prefers-color-scheme: dark){.aviso{background:#3a2a10;color:#ffdca8}}
+  @media (prefers-reduced-motion: no-preference){.kpi dd{transition:color .4s}}
+  @media (forced-colors: active){.barra{background:CanvasText}.muestra-linea{border-color:CanvasText!important}}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="barra-logos"><div class="wrap">
+  <header class="marcas">
+    <div class="medios">
+      <img class="logo-andina" src="data:image/jpeg;base64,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" alt="Andina, Agencia Peruana de Noticias" width="120" height="40">
+      <img class="logo-peruano" src="data:image/png;base64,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" alt="El Peruano, Diario Oficial" width="142" height="38">
+    </div>
+    <div class="fuente-logo"><span>Fuente:</span><img class="logo-minsa" src="data:image/jpeg;base64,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" alt="Ministerio de Salud del Perú (Minsa)" width="44" height="44"></div>
+  </header>
+</div></div>
+<div class="banda"><div class="wrap">
+  <h1>Dengue en el Perú: casos y fallecidos</h1>
+  <p class="sub">Datos de la sala situacional diaria del Centro Nacional de Epidemiología, Prevención y Control de Enfermedades (CDC-MINSA). Esta página se actualiza sola cuando el Minsa publica nuevas cifras.</p>
+
+  <div class="meta">
+    <span>Fecha de corte: <strong id="corte">—</strong></span>
+    <span class="estado" id="estado" data-estado="ok">Comprobando datos…</span>
+  </div>
+</div></div>
+<main class="wrap">
+  <!-- Anuncia a lectores de pantalla solo cuando cambian las cifras -->
+  <div id="anuncio" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="aviso-demo" class="aviso" hidden>Vista de demostración con datos al 01-12-2026. Configure <code>data-api</code> para conectar la API en vivo.</div>
+
+  <section class="card" aria-labelledby="t-buscar">
+    <h2 id="t-buscar">Busca tu distrito</h2>
+    <p class="ayuda">Escribe el nombre de un distrito, provincia o departamento. Se muestran solo los lugares con casos reportados en 2026.</p>
+    <div class="buscador" role="search">
+      <label for="buscar">Distrito, provincia o departamento</label>
+      <input id="buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Ej.: Chiclayo, Tambo Grande, Lima" aria-describedby="buscar-info">
+    </div>
+    <p class="resultado-info" id="buscar-info" role="status" aria-live="polite"></p>
+    <div class="tabla-scroll" id="tabla-buscar" style="max-height:480px"></div>
+  </section>
+
+  <section class="card" aria-labelledby="t-resumen">
+    <div class="controles">
+      <div>
+        <label for="zona">Ver cifras de</label>
+        <select id="zona"></select>
+      </div>
+    </div>
+    <h2 id="t-resumen" class="sr-only">Resumen</h2>
+    <dl class="kpis" id="kpis"></dl>
+  </section>
+
+  <section class="card" aria-labelledby="t-tend">
+    <h2 id="t-tend">Casos por semana epidemiológica</h2>
+    <p class="ayuda" id="tend-nota">Comparación de 2026 con los tres años anteriores. Las últimas semanas pueden subir cuando lleguen notificaciones tardías.</p>
+    <fieldset class="leyenda" id="leyenda"><legend>Series mostradas</legend></fieldset>
+    <div class="grafico" id="grafico" tabindex="0" role="img" aria-describedby="grafico-ayuda"></div>
+    <p class="ayuda" id="grafico-ayuda">Con el teclado: enfoque el gráfico y use las flechas izquierda y derecha para recorrer las semanas.</p>
+    <details>
+      <summary>Ver datos del gráfico como tabla</summary>
+      <div class="tabla-scroll" id="tabla-tend"></div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="t-dep">
+    <h2 id="t-dep">Casos por departamento y DIRIS</h2>
+    <p class="ayuda">Pulse el encabezado de una columna para ordenar.</p>
+    <div class="tabla-scroll" id="tabla-dep" style="max-height:none"></div>
+  </section>
+
+  <div class="dos">
+    <section class="card" aria-labelledby="t-edad">
+      <h2 id="t-edad">Por etapa de vida</h2>
+      <div id="tabla-edad"></div>
+    </section>
+    <section class="card" aria-labelledby="t-sexo">
+      <h2 id="t-sexo">Por sexo</h2>
+      <div id="tabla-sexo"></div>
+    </section>
+  </div>
+
+  <p class="fuente">Fuente: <a href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html">CDC-MINSA, Sala situacional diaria de dengue</a>. Los casos incluyen confirmados y probables. Elaboración: Agencia Andina.</p>
+</main>
+</div>
+
+<!-- Datos de respaldo (se usan si la API no responde) -->
+<script id="datos-muestra" type="application/json">{"fuente": "CDC-MINSA / DGE - Sala situacional diaria de dengue", "url": "https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html", "corte": {"fecha": "01-12-2026", "hora": "08:00"}, "extraido_en": "2026-12-02T19:00:00Z", "nacional": {"nombre": "Nacional", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 135833, "casos_confirmados": 93050, "casos_probables": 42783, "fallecidos_por_dengue": 143, "fallecidos_en_investigacion": 51, "estimacion_de_recuperados": 126871}, "tendencia_semanal": {"categorias": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53"], "series": [{"nombre": "2023", "valores": [1504, 1385, 1722, 1623, 1759, 1989, 2128, 2325, 2336, 2385, 2838, 3616, 3955, 4221, 6306, 7333, 8385, 11348, 14508, 19269, 17311, 17274, 15031, 12809, 10484, 8317, 7731, 7197, 6342, 4765, 4987, 4656, 3982, 3570, 3110, 2846, 2537, 2096, 1893, 1775, 1605, 1574, 1409, 1387, 1556, 1530, 1590, 1539, 1364, 1253, 1119, 1067, null]}, {"nombre": "2024", "valores": [1623, 1751, 2212, 2734, 3818, 5350, 7485, 10442, 13865, 15274, 18037, 18440, 17586, 21628, 21182, 21351, 17155, 14917, 12189, 9352, 6558, 4148, 2828, 2054, 1623, 990, 904, 695, 525, 391, 424, 413, 440, 444, 402, 469, 432, 427, 356, 480, 419, 474, 604, 681, 824, 969, 1133, 975, 1069, 1044, 1005, 940, null]}, {"nombre": "2025", "valores": [892, 1191, 1378, 1350, 1296, 1284, 1091, 1061, 983, 1150, 1232, 1315, 1389, 1782, 1779, 1541, 1484, 1145, 1112, 911, 700, 610, 577, 459, 475, 400, 408, 332, 309, 225, 242, 249, 235, 215, 220, 244, 206, 269, 205, 210, 216, 222, 202, 205, 288, 300, 336, 298, 304, 377, 325, 287, 337]}, {"nombre": "2026 Conf.", "valores": [426, 460, 465, 463, 484, 655, 572, 580, 704, 758, 898, 978, 1025, 1332, 1559, 1754, 1444, 1532, 1734, 1795, 1776, 1782, 1761, 1681, 1456, 1477, 1572, 1535, 1414, 1601, 1910, 2100, 2190, 2103, 2290, 2540, 2649, 2804, 3434, 3622, 4082, 4727, 5058, 5573, 5568, 4942, 1770, 15, null, null, null, null, null]}, {"nombre": "2026 Prob.", "valores": [1, 4, 9, 10, 8, 14, 18, 23, 24, 23, 27, 19, 24, 25, 30, 30, 28, 34, 43, 37, 37, 50, 56, 65, 37, 37, 43, 46, 59, 48, 89, 110, 176, 406, 515, 547, 683, 786, 952, 1196, 1822, 2514, 3496, 5894, 7596, 8727, 6206, 159, null, null, null, null, null]}]}, "por_departamento": [{"Departamento": "AMAZONAS", "Total de casos": 3547, "Incidencia x 100 mil": 810.81, "Total de fallecidos": 6, "Letalidad (%)": 0.17}, {"Departamento": "ANCASH", "Total de casos": 5295, "Incidencia x 100 mil": 440.73, "Total de fallecidos": 10, "Letalidad (%)": 0.19}, {"Departamento": "APURIMAC", "Total de casos": 12, "Incidencia x 100 mil": 2.86, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "AREQUIPA", "Total de casos": 6, "Incidencia x 100 mil": 0.36, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "AYACUCHO", "Total de casos": 86, "Incidencia x 100 mil": 12.94, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CAJAMARCA", "Total de casos": 1275, "Incidencia x 100 mil": 88.25, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CALLAO", "Total de casos": 715, "Incidencia x 100 mil": 57.7, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CUSCO", "Total de casos": 890, "Incidencia x 100 mil": 63.55, "Total de fallecidos": 3, "Letalidad (%)": 0.34}, {"Departamento": "DIRIS LIMA CENTRO", "Total de casos": 2457, "Incidencia x 100 mil": 83.59, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "DIRIS LIMA ESTE", "Total de casos": 864, "Incidencia x 100 mil": 48.17, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "DIRIS LIMA NORTE", "Total de casos": 6645, "Incidencia x 100 mil": 205.48, "Total de fallecidos": 7, "Letalidad (%)": 0.11}, {"Departamento": "DIRIS LIMA SUR", "Total de casos": 3274, "Incidencia x 100 mil": 126.32, "Total de fallecidos": 1, "Letalidad (%)": 0.03}, {"Departamento": "HUANUCO", "Total de casos": 2009, "Incidencia x 100 mil": 272.08, "Total de fallecidos": 1, "Letalidad (%)": 0.05}, {"Departamento": "ICA", "Total de casos": 1067, "Incidencia x 100 mil": 97.58, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "JUNIN", "Total de casos": 2581, "Incidencia x 100 mil": 187.59, "Total de fallecidos": 3, "Letalidad (%)": 0.12}, {"Departamento": "LA LIBERTAD", "Total de casos": 27946, "Incidencia x 100 mil": 1287.43, "Total de fallecidos": 31, "Letalidad (%)": 0.11}, {"Departamento": "LAMBAYEQUE", "Total de casos": 23106, "Incidencia x 100 mil": 1669.94, "Total de fallecidos": 58, "Letalidad (%)": 0.25}, {"Departamento": "LIMA REGIÓN", "Total de casos": 766, "Incidencia x 100 mil": 74.17, "Total de fallecidos": 1, "Letalidad (%)": 0.13}, {"Departamento": "LORETO", "Total de casos": 5455, "Incidencia x 100 mil": 510.72, "Total de fallecidos": 6, "Letalidad (%)": 0.11}, {"Departamento": "MADRE DE DIOS", "Total de casos": 3811, "Incidencia x 100 mil": 1790.25, "Total de fallecidos": 11, "Letalidad (%)": 0.29}, {"Departamento": "MOQUEGUA****", "Total de casos": 1, "Incidencia x 100 mil": 0.49, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "PASCO", "Total de casos": 1459, "Incidencia x 100 mil": 552.35, "Total de fallecidos": 3, "Letalidad (%)": 0.21}, {"Departamento": "PIURA", "Total de casos": 22538, "Incidencia x 100 mil": 1026.82, "Total de fallecidos": 23, "Letalidad (%)": 0.1}, {"Departamento": "PUNO", "Total de casos": 28, "Incidencia x 100 mil": 2.33, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "SAN MARTIN", "Total de casos": 11319, "Incidencia x 100 mil": 1181.43, "Total de fallecidos": 19, "Letalidad (%)": 0.17}, {"Departamento": "TUMBES", "Total de casos": 3434, "Incidencia x 100 mil": 1023.96, "Total de fallecidos": 2, "Letalidad (%)": 0.06}, {"Departamento": "UCAYALI", "Total de casos": 5247, "Incidencia x 100 mil": 794.84, "Total de fallecidos": 9, "Letalidad (%)": 0.17}, {"Departamento": "TOTAL", "Total de casos": 135833, "Incidencia x 100 mil": 392.08, "Total de fallecidos": 194, "Letalidad (%)": 0.14}], "por_sexo": [{"Sexo": "Femenino", "Casos total": 73063, "Fallecidos total": 119}, {"Sexo": "Masculino", "Casos total": 62770, "Fallecidos total": 75}], "por_etapa_de_vida": [{"Etapa de vida": "Niños (0 - 11 años)", "Casos total": 26653, "Fallecidos total": 40}, {"Etapa de vida": "Adolescentes (12 - 17 años)", "Casos total": 20784, "Fallecidos total": 12}, {"Etapa de vida": "Joven (18 - 29 años)", "Casos total": 28802, "Fallecidos total": 27}, {"Etapa de vida": "Adulto (30 - 59 años)", "Casos total": 48090, "Fallecidos total": 51}, {"Etapa de vida": "Adulto mayor (60 + años)", "Casos total": 11504, "Fallecidos total": 64}]}, "departamentos": {"la-libertad": {"nombre": "LA LIBERTAD", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 27946, "casos_confirmados": 18607, "casos_probables": 9339, "fallecidos_por_dengue": 22, "fallecidos_en_investigacion": 9, "estimacion_de_recuperados": 26807}}, "lambayeque": {"nombre": "LAMBAYEQUE", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 23106, "casos_confirmados": 13590, "casos_probables": 9516, "fallecidos_por_dengue": 45, "fallecidos_en_investigacion": 13, "estimacion_de_recuperados": 22001}}, "piura": {"nombre": "PIURA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 22538, "casos_confirmados": 12853, "casos_probables": 9685, "fallecidos_por_dengue": 13, "fallecidos_en_investigacion": 10, "estimacion_de_recuperados": 21153}}, "lima-metropolitana": {"nombre": "LIMA METROPOLITANA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 13240, "casos_confirmados": 7910, "casos_probables": 5330, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 11736}}, "san-martin": {"nombre": "SAN MARTIN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 11319, "casos_confirmados": 10532, "casos_probables": 787, "fallecidos_por_dengue": 19, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 10767}}, "loreto": {"nombre": "LORETO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5455, "casos_confirmados": 4460, "casos_probables": 995, "fallecidos_por_dengue": 4, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 4887}}, "ancash": {"nombre": "ANCASH", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5295, "casos_confirmados": 4049, "casos_probables": 1246, "fallecidos_por_dengue": 3, "fallecidos_en_investigacion": 7, "estimacion_de_recuperados": 4360}}, "ucayali": {"nombre": "UCAYALI", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5247, "casos_confirmados": 3848, "casos_probables": 1399, "fallecidos_por_dengue": 8, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 4973}}, "madre-de-dios": {"nombre": "MADRE DE DIOS", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3811, "casos_confirmados": 2673, "casos_probables": 1138, "fallecidos_por_dengue": 11, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 3685}}, "amazonas": {"nombre": "AMAZONAS", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3547, "casos_confirmados": 3410, "casos_probables": 137, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 3429}}, "tumbes": {"nombre": "TUMBES", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3434, "casos_confirmados": 2126, "casos_probables": 1308, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 3258}}, "junin": {"nombre": "JUNIN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2581, "casos_confirmados": 2481, "casos_probables": 100, "fallecidos_por_dengue": 2, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 2406}}, "huanuco": {"nombre": "HUANUCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2009, "casos_confirmados": 1624, "casos_probables": 385, "fallecidos_por_dengue": 1, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 1785}}, "pasco": {"nombre": "PASCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1459, "casos_confirmados": 1393, "casos_probables": 66, "fallecidos_por_dengue": 1, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 1402}}, "cajamarca": {"nombre": "CAJAMARCA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1275, "casos_confirmados": 835, "casos_probables": 440, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 1059}}, "ica": {"nombre": "ICA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1067, "casos_confirmados": 794, "casos_probables": 273, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 924}}, "cusco": {"nombre": "CUSCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 890, "casos_confirmados": 742, "casos_probables": 148, "fallecidos_por_dengue": 2, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 777}}, "lima-región": {"nombre": "LIMA REGIÓN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 766, "casos_confirmados": 563, "casos_probables": 203, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 666}}, "callao": {"nombre": "CALLAO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 715, "casos_confirmados": 450, "casos_probables": 265, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 643}}, "ayacucho": {"nombre": "AYACUCHO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 86, "casos_confirmados": 81, "casos_probables": 5, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 83}}, "puno": {"nombre": "PUNO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 28, "casos_confirmados": 19, "casos_probables": 9, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 27}}, "apurimac": {"nombre": "APURIMAC", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 12, "casos_confirmados": 9, "casos_probables": 3, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 9}}, "arequipa": {"nombre": "AREQUIPA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 6, "casos_confirmados": 1, "casos_probables": 5, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": null}}, "moquegua": {"nombre": "MOQUEGUA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1, "casos_confirmados": 0, "casos_probables": 1, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 0}}}, "diris": {"diris-lima-norte": {"nombre": "DIRIS Lima Norte", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 6645, "casos_confirmados": 3668, "casos_probables": 2977, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 5969}}, "diris-lima-sur": {"nombre": "DIRIS Lima Sur", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3274, "casos_confirmados": 1959, "casos_probables": 1315, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 2859}}, "diris-lima-centro": {"nombre": "DIRIS Lima Centro", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2457, "casos_confirmados": 1711, "casos_probables": 746, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 2161}}, "diris-lima-este": {"nombre": "DIRIS Lima Este", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 864, "casos_confirmados": 572, "casos_probables": 292, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 747}}}}</script>
+
+<script>
+(() => {
+  // URL del JSON resumido: /api/dengue/resumen o data/dengue-resumen.json
+  const API_EXPLICITA = document.documentElement.dataset.api || new URLSearchParams(location.search).get('api') || '';
+  // Sin configuración: si la página está publicada junto a la API (p. ej. en Netlify), usa /api/dengue/resumen
+  const API = API_EXPLICITA || (/^https?:$/.test(location.protocol) ? '/api/dengue/resumen' : '');
+  const INTERVALO = 10 * 60 * 1000;
+  const _f = new Intl.NumberFormat('en-US'), _d = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  // Miles con espacio fino (como la fuente: 135 833) y punto decimal
+  const fmt = { format: (v) => _f.format(v).replace(/,/g, '\u202f') };
+  const fmtDec = { format: (v) => _d.format(v).replace(/,/g, '\u202f') };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const n = (v) => (v == null || v === '' ? '—' : fmt.format(v));
+
+  let datos = null, firma = null, zona = 'nacional';
+  const visibles = new Set(['2024', '2025', '2026 Conf.', '2026 Prob.']);
+  const COLOR = { '2023': 'var(--series-3)', '2024': 'var(--series-4)', '2025': 'var(--series-5)', '2026 Conf.': 'var(--series-1)', '2026 Prob.': 'var(--series-2)' };
+  const DASH = { '2023': '2 4', '2024': '6 4', '2025': '1 3', '2026 Conf.': '', '2026 Prob.': '' };
+  const ETQ = { '2026 Conf.': '2026 confirmados', '2026 Prob.': '2026 probables' };
+
+  // ---------- Selector de zona ----------
+  function llenarSelector() {
+    const sel = $('zona'); const actual = zona;
+    const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+    const orden = (o) => Object.entries(o).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es'));
+    sel.innerHTML = opt('nacional', 'Todo el Perú') +
+      `<optgroup label="Departamentos">${orden(datos.departamentos).map(([k, v]) => opt('d:' + k, titulo(v.nombre))).join('')}</optgroup>` +
+      `<optgroup label="Lima Metropolitana por DIRIS">${orden(datos.diris).map(([k, v]) => opt('r:' + k, v.nombre)).join('')}</optgroup>`;
+    sel.value = actual;
+  }
+  const titulo = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y) /g, (m) => m.toLowerCase());
+  const zonaDatos = () => zona === 'nacional' ? datos.nacional :
+    zona.startsWith('d:') ? datos.departamentos[zona.slice(2)] : datos.diris[zona.slice(2)];
+
+  // ---------- KPIs ----------
+  function pintarKpis() {
+    const r = zonaDatos().resumen || {};
+    const items = [
+      ['Casos totales', r.casos_totales, true],
+      ['Confirmados', r.casos_confirmados], ['Probables', r.casos_probables],
+      ['Fallecidos por dengue', r.fallecidos_por_dengue], ['Fallecidos en investigación', r.fallecidos_en_investigacion],
+    ];
+    $('kpis').innerHTML = items.map(([t, v, d]) => `<div class="kpi${d ? ' destacado' : ''}"><dt>${t}</dt><dd>${n(v)}</dd></div>`).join('');
+  }
+
+  // ---------- Gráfico de líneas (SVG) ----------
+  let sel = -1;
+  function pintarGrafico() {
+    const z = zonaDatos();
+    const t = z.tendencia_semanal || datos.nacional.tendencia_semanal;
+    $('tend-nota').textContent = (z.tendencia_semanal || zona === 'nacional' ? '' : 'Se muestra la curva nacional (no hay serie para esta zona). ') +
+      'Comparación de 2026 con los tres años anteriores. Las últimas semanas pueden subir cuando lleguen notificaciones tardías.';
+    const series = t.series.filter((s) => visibles.has(s.nombre));
+    const cats = t.categorias;
+    const el = $('grafico');
+    const W = Math.max(280, el.clientWidth || 960), H = Math.round(Math.min(380, Math.max(260, W * 0.55)));
+    const angosto = W < 520, m = { t: 16, r: 12, b: 40, l: angosto ? 46 : 58 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const max = Math.max(10, ...series.flatMap((s) => s.valores.filter((v) => v != null)));
+    const paso = niceStep(max / 5); const ymax = Math.ceil(max / paso) * paso;
+    const x = (i) => m.l + (i / (cats.length - 1)) * iw;
+    const y = (v) => m.t + ih - (v / ymax) * ih;
+
+    let g = '';
+    for (let v = 0; v <= ymax; v += paso) {
+      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+        `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${fmt.format(v)}</text>`;
+    }
+    const cada = angosto ? 8 : 4;
+    cats.forEach((c, i) => { if (i % cada === 0 || i === cats.length - 1) g += `<text x="${x(i)}" y="${H - m.b + 18}" text-anchor="middle">${c}</text>`; });
+    g += `<text x="${m.l + iw / 2}" y="${H - 4}" text-anchor="middle">Semana epidemiológica</text>`;
+
+    // líneas: los años pasados primero, 2026 encima
+    const orden = [...series].sort((a, b) => (a.nombre.startsWith('2026') ? 1 : 0) - (b.nombre.startsWith('2026') ? 1 : 0));
+    for (const s of orden) {
+      let d = '', abierto = false;
+      s.valores.forEach((v, i) => { if (v == null) { abierto = false; return; } d += (abierto ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); abierto = true; });
+      const w = s.nombre.startsWith('2026') ? 2.5 : 2;
+      g += `<path d="${d}" fill="none" stroke="var(--surface-1)" stroke-width="${w + 3}" stroke-linejoin="round"/>` +
+           `<path d="${d}" fill="none" stroke="${COLOR[s.nombre]}" stroke-width="${w}" stroke-dasharray="${DASH[s.nombre]}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+    g += `<g id="cruz" style="display:none"><line id="cruz-l" y1="${m.t}" y2="${m.t + ih}" stroke="var(--text-secondary)" stroke-width="1"/><g id="cruz-p"></g></g>`;
+    g += `<rect id="zona-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg><div class="tip" id="tip"></div>`;
+    el.setAttribute('aria-label', resumenGrafico(t, z));
+
+    const svg = el.querySelector('svg');
+    const mostrar = (i) => {
+      sel = i; const cx = x(i);
+      $('cruz').style.display = '';
+      $('cruz-l').setAttribute('x1', cx); $('cruz-l').setAttribute('x2', cx);
+      $('cruz-p').innerHTML = series.filter((s) => s.valores[i] != null).map((s) =>
+        `<circle cx="${cx}" cy="${y(s.valores[i])}" r="5" fill="${COLOR[s.nombre]}" stroke="var(--surface-1)" stroke-width="2"/>`).join('');
+      const tip = $('tip');
+      tip.innerHTML = `<b>Semana ${cats[i]}</b>` + series.map((s) =>
+        `<div class="fila"><span><i class="punto" style="background:${COLOR[s.nombre]}"></i>${ETQ[s.nombre] || s.nombre}</span><span>${n(s.valores[i])}</span></div>`).join('');
+      tip.style.display = 'block';
+      const r = svg.getBoundingClientRect(), k = r.width / W;
+      let left = cx * k + 14; if (left + tip.offsetWidth > r.width) left = cx * k - tip.offsetWidth - 14;
+      tip.style.left = left + 'px'; tip.style.top = (m.t * k + 4) + 'px';
+      $('anuncio-tip') && ($('anuncio-tip').textContent = tip.innerText.replace(/\n/g, ', '));
+    };
+    const ocultar = () => { $('cruz').style.display = 'none'; $('tip').style.display = 'none'; };
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) * (W / r.width);
+      const i = Math.round(((px - m.l) / iw) * (cats.length - 1));
+      if (i >= 0 && i < cats.length) mostrar(i);
+    });
+    svg.addEventListener('pointerleave', ocultar);
+    el.onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === 'Escape') return ocultar();
+      const ult = ultimaSemana(t);
+      if (sel < 0) sel = ult;
+      else if (e.key === 'ArrowLeft') sel = Math.max(0, sel - 1);
+      else if (e.key === 'ArrowRight') sel = Math.min(cats.length - 1, sel + 1);
+      else if (e.key === 'Home') sel = 0; else sel = ult;
+      mostrar(sel);
+    };
+    el.onblur = ocultar;
+
+    // tabla alternativa
+    const cols = t.series;
+    $('tabla-tend').innerHTML = `<table><caption>Casos de dengue por semana epidemiológica${zona === 'nacional' || !z.tendencia_semanal ? ', Perú' : ', ' + esc(z.nombre)}</caption>
+      <thead><tr><th scope="col">Semana</th>${cols.map((s) => `<th scope="col">${ETQ[s.nombre] || s.nombre}</th>`).join('')}</tr></thead>
+      <tbody>${cats.map((c, i) => `<tr><th scope="row">${c}</th>${cols.map((s) => `<td>${n(s.valores[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  const niceStep = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r))); const f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  const ultimaSemana = (t) => { const s = t.series.find((s) => s.nombre === '2026 Conf.') || t.series[0]; let u = 0; s.valores.forEach((v, i) => { if (v != null) u = i; }); return u; };
+  function resumenGrafico(t, z) {
+    const conf = t.series.find((s) => s.nombre === '2026 Conf.'), prob = t.series.find((s) => s.nombre === '2026 Prob.');
+    if (!conf) return 'Gráfico de casos de dengue por semana.';
+    let pico = 0, ps = 0;
+    conf.valores.forEach((v, i) => { const tot = (v || 0) + ((prob && prob.valores[i]) || 0); if (tot > pico) { pico = tot; ps = i; } });
+    return `Gráfico de líneas de casos de dengue por semana epidemiológica${z.tendencia_semanal ? ' en ' + z.nombre : ' en el Perú'}, de 2023 a 2026. ` +
+      `En 2026 el mayor número de casos se registró en la semana ${t.categorias[ps]}, con ${fmt.format(pico)} casos entre confirmados y probables. Los datos completos están en la tabla que sigue al gráfico.`;
+  }
+
+  function pintarLeyenda() {
+    const t = datos.nacional.tendencia_semanal;
+    $('leyenda').innerHTML = '<legend>Series mostradas</legend>' + t.series.map((s) =>
+      `<label><input type="checkbox" value="${esc(s.nombre)}" ${visibles.has(s.nombre) ? 'checked' : ''}>
+       <span class="muestra-linea" style="border-color:${COLOR[s.nombre]};border-top-style:${DASH[s.nombre] ? 'dashed' : 'solid'}" aria-hidden="true"></span>${ETQ[s.nombre] || s.nombre}</label>`).join('');
+    $('leyenda').onchange = (e) => { e.target.checked ? visibles.add(e.target.value) : visibles.delete(e.target.value); pintarGrafico(); };
+  }
+
+  // ---------- Tabla por departamento (ordenable) ----------
+  let orden = { col: 'Total de casos', dir: 'descending' };
+  function pintarDep() {
+    const filas = datos.nacional.por_departamento || [];
+    const total = filas.find((f) => /^total$/i.test(f.Departamento));
+    const resto = filas.filter((f) => f !== total).slice().sort((a, b) => {
+      const va = a[orden.col], vb = b[orden.col];
+      const c = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb), 'es');
+      return orden.dir === 'ascending' ? c : -c;
+    });
+    const max = Math.max(...resto.map((f) => f['Total de casos'] || 0));
+    const cols = [['Departamento', 'Departamento / DIRIS'], ['Total de casos', 'Casos'], ['Incidencia x 100 mil', 'Incidencia por 100 000 hab.'], ['Total de fallecidos', 'Fallecidos'], ['Letalidad (%)', 'Letalidad (%)']];
+    const th = ([k, t]) => `<th scope="col" ${orden.col === k ? `aria-sort="${orden.dir}"` : ''}><button type="button" data-col="${esc(k)}">${t}</button></th>`;
+    const nombre = (s) => titulo(String(s).replace(/\*+/g, '')).replace(/^Diris/, 'DIRIS');
+    $('tabla-dep').innerHTML = `<table><caption>Casos y fallecidos por dengue según departamento, 2026</caption>
+      <thead><tr>${cols.map(th).join('')}</tr></thead>
+      <tbody>${resto.map((f) => `<tr><th scope="row" style="font-weight:400">${esc(nombre(f.Departamento))}</th>
+        <td class="celda-barra"><span class="barra" style="width:${Math.max(2, (f['Total de casos'] / max) * 110)}px" aria-hidden="true"></span>${n(f['Total de casos'])}</td>
+        <td>${fmtDec.format(f['Incidencia x 100 mil'])}</td><td>${n(f['Total de fallecidos'])}</td><td>${fmtDec.format(f['Letalidad (%)'])}</td></tr>`).join('')}
+      ${total ? `<tr class="total"><th scope="row">Total</th><td class="celda-barra">${n(total['Total de casos'])}</td><td>${fmtDec.format(total['Incidencia x 100 mil'])}</td><td>${n(total['Total de fallecidos'])}</td><td>${fmtDec.format(total['Letalidad (%)'])}</td></tr>` : ''}
+      </tbody></table>`;
+    $('tabla-dep').querySelectorAll('th button').forEach((b) => b.onclick = () => {
+      const c = b.dataset.col;
+      orden = { col: c, dir: orden.col === c && orden.dir === 'descending' ? 'ascending' : (c === 'Departamento' ? 'ascending' : 'descending') };
+      pintarDep();
+      $('tabla-dep').querySelector(`button[data-col="${CSS.escape(c)}"]`).focus();
+    });
+  }
+
+  function pintarPequenas() {
+    const tabla = (filas, clave, cap) => {
+      const tot = filas.reduce((a, f) => a + (f['Casos total'] || 0), 0);
+      return `<table><caption class="sr-only">${cap}</caption><thead><tr><th scope="col">${clave}</th><th scope="col">Casos</th><th scope="col">%</th><th scope="col">Fallecidos</th></tr></thead>
+      <tbody>${filas.map((f) => `<tr><th scope="row" style="font-weight:400">${esc(f[clave])}</th><td>${n(f['Casos total'])}</td><td>${fmtDec.format((f['Casos total'] / tot) * 100)}</td><td>${n(f['Fallecidos total'])}</td></tr>`).join('')}</tbody></table>`;
+    };
+    $('tabla-edad').innerHTML = '<div class="tabla-scroll" style="max-height:none">' + tabla(datos.nacional.por_etapa_de_vida || [], 'Etapa de vida', 'Casos y fallecidos por etapa de vida, Perú 2026') + '</div>';
+    $('tabla-sexo').innerHTML = '<div class="tabla-scroll" style="max-height:none">' + tabla(datos.nacional.por_sexo || [], 'Sexo', 'Casos y fallecidos por sexo, Perú 2026') + '</div>';
+  }
+
+  // ---------- Buscador de distritos ----------
+  const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const resaltar = (texto, q) => {
+    const t = titulo(texto); if (!q) return esc(t);
+    const i = norm(t).indexOf(q); if (i < 0) return esc(t);
+    return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+  };
+  function pintarBuscador() {
+    const lista = datos.distritos || [];
+    const caja = $('tabla-buscar'), info = $('buscar-info');
+    if (!lista.length) { caja.innerHTML = ''; info.textContent = 'El buscador se activa con los datos en vivo.'; $('buscar').disabled = true; return; }
+    $('buscar').disabled = false;
+    const q = norm($('buscar').value.trim());
+    let filas = q ? lista.filter((f) => norm(f[0] + ' ' + f[1] + ' ' + f[2]).includes(q)) : lista;
+    filas = filas.slice().sort((a, b) => b[3] - a[3]);
+    const total = filas.length, MAX = 50;
+    if (!q) { filas = filas.slice(0, 10); info.textContent = `Distritos con más casos (hay ${fmt.format(lista.length)} distritos con casos reportados).`; }
+    else if (!total) info.textContent = `No hay casos reportados en lugares que coincidan con "${$('buscar').value.trim()}".`;
+    else { info.textContent = total === 1 ? '1 distrito encontrado.' : `${fmt.format(total)} distritos encontrados` + (total > MAX ? `; se muestran los ${MAX} con más casos.` : '.'); filas = filas.slice(0, MAX); }
+    caja.innerHTML = filas.length ? `<table><caption class="sr-only">Casos de dengue por distrito</caption>
+      <thead><tr><th scope="col">Distrito</th><th scope="col">Provincia</th><th scope="col">Departamento</th><th scope="col">Casos</th><th scope="col">Incidencia por 100 000 hab.</th><th scope="col">Fallecidos</th></tr></thead>
+      <tbody>${filas.map((f) => `<tr><th scope="row" style="font-weight:400">${resaltar(f[2], q)}${f[6] ? '<span class="etq-inv">(en investigación)</span>' : ''}</th><td style="text-align:left">${resaltar(f[1], q)}</td><td style="text-align:left">${resaltar(f[0], q)}</td><td>${n(f[3])}</td><td>${fmtDec.format(f[4])}</td><td>${n(f[5])}</td></tr>`).join('')}</tbody></table>` : '';
+  }
+  let tBus; $('buscar').addEventListener('input', () => { clearTimeout(tBus); tBus = setTimeout(pintarBuscador, 200); });
+
+  function pintarTodo() {
+    $('corte').textContent = datos.corte ? `${datos.corte.fecha}, ${datos.corte.hora} h` : '—';
+    llenarSelector(); pintarKpis(); pintarBuscador(); pintarLeyenda(); pintarGrafico(); pintarDep(); pintarPequenas();
+  }
+
+  // ---------- Carga y actualización cada 10 minutos ----------
+  async function cargar(inicial) {
+    const estado = $('estado');
+    try {
+      if (!API) throw new Error('sin-api');
+      const r = await fetch(API + (API.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const nuevo = await r.json();
+      const f = JSON.stringify([nuevo.corte, nuevo.nacional && nuevo.nacional.resumen]);
+      const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      estado.dataset.estado = 'ok';
+      if (f !== firma) {
+        const antes = datos && datos.nacional.resumen.casos_totales;
+        datos = nuevo; firma = f; pintarTodo();
+        if (!inicial) $('anuncio').textContent = `Cifras actualizadas al ${nuevo.corte.fecha}: ${fmt.format(nuevo.nacional.resumen.casos_totales)} casos en total` + (antes ? `, ${fmt.format(nuevo.nacional.resumen.casos_totales - antes)} más que en la versión anterior.` : '.');
+      }
+      estado.textContent = `Datos comprobados a las ${hora}`;
+    } catch (e) {
+      if (!datos) {
+        datos = JSON.parse($('datos-muestra').textContent); pintarTodo();
+        if (e.message === 'sin-api' || !API_EXPLICITA) { $('aviso-demo').hidden = false; e.message = 'sin-api'; }
+      }
+      estado.dataset.estado = e.message === 'sin-api' ? 'ok' : 'error';
+      estado.textContent = e.message === 'sin-api' ? 'Datos de muestra' : 'No se pudo comprobar; se muestran los últimos datos';
+    }
+  }
+  let anchoPrevio = 0; const ro = new ResizeObserver(() => { const w = $('grafico').clientWidth; if (datos && Math.abs(w - anchoPrevio) > 4) { anchoPrevio = w; pintarGrafico(); } }); ro.observe($('grafico'));
+  $('zona').addEventListener('change', (e) => { zona = e.target.value; pintarKpis(); pintarGrafico(); });
+  cargar(true);
+  setInterval(() => { if (!document.hidden) cargar(false); }, INTERVALO);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(false); });
+})();
+</script>
+</body>
+</html>
