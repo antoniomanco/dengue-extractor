@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dengue en el Perú: casos y fallecidos actualizados</title>
+<style>
+  .viz-root{
+    color-scheme:light;
+    --surface-0:#f6f6f4; --surface-1:#ffffff; --border:#d9d9d6;
+    --text-primary:#191919; --text-secondary:#5c5c5c; --grid:#e6e6e3;
+    --accent:#b3261e; --focus:#1f5fbf;
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600; --series-5:#ee7fac;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:where(:not([data-theme="light"])) .viz-root{
+      color-scheme:dark;
+      --surface-0:#111111; --surface-1:#191919; --border:#333333;
+      --text-primary:#efefef; --text-secondary:#a6a6a6; --grid:#2c2c2c;
+      --accent:#ff8a80; --focus:#8ab4ff;
+      --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --series-4:#d28e05; --series-5:#e24d8b;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:1rem;line-height:1.5}
+  .viz-root{background:var(--surface-0);color:var(--text-primary);min-height:100vh;padding:1.5rem 1rem 3rem}
+  .wrap{max-width:1040px;margin:0 auto}
+  h1{font-size:clamp(1.5rem,3.5vw,2.1rem);line-height:1.2;margin:0 0 .4rem}
+  h2{font-size:1.2rem;margin:0 0 .25rem}
+  p{margin:.25rem 0}
+  .sub{color:var(--text-secondary);max-width:65ch}
+  .meta{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin:1rem 0;font-size:.9rem;color:var(--text-secondary)}
+  .meta strong{color:var(--text-primary)}
+  .estado::before{content:"●";margin-right:.35rem;color:#1b8a3a}
+  .estado[data-estado="error"]::before{color:var(--accent)}
+  .card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-top:1rem}
+  .controles{display:flex;flex-wrap:wrap;align-items:end;gap:1rem}
+  label{font-weight:600;display:block;margin-bottom:.25rem}
+  select{font:inherit;padding:.55rem .75rem;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);min-width:16rem}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin:1rem 0 0;padding:0}
+  .kpi{border:1px solid var(--border);border-radius:10px;padding:.8rem 1rem;margin:0}
+  .kpi dt{font-size:.85rem;color:var(--text-secondary)}
+  .kpi dd{margin:0;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi.destacado dd{font-size:2rem}
+  .leyenda{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.75rem 0;padding:0;border:0}
+  .leyenda legend{font-weight:600;margin-bottom:.25rem;padding:0}
+  .leyenda label{display:inline-flex;align-items:center;gap:.4rem;font-weight:400;cursor:pointer;margin:0}
+  .leyenda input{width:1.1rem;height:1.1rem;margin:0}
+  .muestra-linea{display:inline-block;width:24px;height:0;border-top:3px solid}
+  .grafico{position:relative}
+  .grafico svg{display:block;width:100%;height:auto}
+  .grafico svg text{fill:var(--text-secondary);font-size:12px;font-family:inherit}
+  .grafico:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:6px}
+  .tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:.5rem .7rem;font-size:.85rem;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:170px;display:none}
+  .tip b{display:block;margin-bottom:.2rem}
+  .tip .fila{display:flex;justify-content:space-between;gap:1rem;font-variant-numeric:tabular-nums}
+  .tip .fila span:first-child{display:inline-flex;align-items:center;gap:.35rem}
+  .punto{display:inline-block;width:9px;height:9px;border-radius:50%}
+  .ayuda{font-size:.85rem;color:var(--text-secondary)}
+  details{margin-top:.75rem}
+  summary{cursor:pointer;font-weight:600;padding:.25rem 0}
+  .tabla-scroll{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}
+  table{border-collapse:collapse;width:100%;font-size:.92rem;font-variant-numeric:tabular-nums}
+  caption{text-align:left;font-weight:600;padding:.5rem .75rem;caption-side:top}
+  th,td{padding:.45rem .75rem;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{position:sticky;top:0;background:var(--surface-1);z-index:1}
+  th button{font:inherit;font-weight:600;background:none;border:0;color:inherit;cursor:pointer;padding:0;display:inline-flex;gap:.3rem;align-items:center}
+  th[aria-sort="ascending"] button::after{content:"▲";font-size:.7em}
+  th[aria-sort="descending"] button::after{content:"▼";font-size:.7em}
+  tr.total td{font-weight:700}
+  .barra{display:inline-block;height:10px;border-radius:0 4px 4px 0;background:var(--series-1);vertical-align:middle;margin-right:.5rem}
+  .celda-barra{text-align:left;min-width:160px}
+  .dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:1rem}
+  .dos>*,.card{min-width:0}
+  body{overflow-x:clip}
+  @media(max-width:600px){.card{padding:1rem}.kpi dd{font-size:1.35rem}.kpi.destacado dd{font-size:1.7rem}th,td{padding:.4rem .5rem}.celda-barra{min-width:120px}select{min-width:0;width:100%}}
+  .fuente{font-size:.85rem;color:var(--text-secondary);margin-top:1.5rem}
+  .fuente a{color:inherit}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .aviso{background:#fff4e5;color:#5a3700;border-radius:8px;padding:.6rem .9rem;font-size:.9rem;margin-top:.75rem}
+  @media (prefers-color-scheme: dark){.aviso{background:#3a2a10;color:#ffdca8}}
+  @media (prefers-reduced-motion: no-preference){.kpi dd{transition:color .4s}}
+  @media (forced-colors: active){.barra{background:CanvasText}.muestra-linea{border-color:CanvasText!important}}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main class="wrap">
+  <h1>Dengue en el Perú: casos y fallecidos</h1>
+  <p class="sub">Datos de la sala situacional diaria del Centro Nacional de Epidemiología, Prevención y Control de Enfermedades (CDC-MINSA). Esta página se actualiza sola cuando el Minsa publica nuevas cifras.</p>
+
+  <div class="meta">
+    <span>Fecha de corte: <strong id="corte">—</strong></span>
+    <span class="estado" id="estado" data-estado="ok">Comprobando datos…</span>
+  </div>
+  <!-- Anuncia a lectores de pantalla solo cuando cambian las cifras -->
+  <div id="anuncio" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="aviso-demo" class="aviso" hidden>Vista de demostración con datos al 01-12-2026. Configure <code>data-api</code> para conectar la API en vivo.</div>
+
+  <section class="card" aria-labelledby="t-resumen">
+    <div class="controles">
+      <div>
+        <label for="zona">Ver cifras de</label>
+        <select id="zona"></select>
+      </div>
+    </div>
+    <h2 id="t-resumen" class="sr-only">Resumen</h2>
+    <dl class="kpis" id="kpis"></dl>
+  </section>
+
+  <section class="card" aria-labelledby="t-tend">
+    <h2 id="t-tend">Casos por semana epidemiológica</h2>
+    <p class="ayuda" id="tend-nota">Comparación de 2026 con los tres años anteriores. Las últimas semanas pueden subir cuando lleguen notificaciones tardías.</p>
+    <fieldset class="leyenda" id="leyenda"><legend>Series mostradas</legend></fieldset>
+    <div class="grafico" id="grafico" tabindex="0" role="img" aria-describedby="grafico-ayuda"></div>
+    <p class="ayuda" id="grafico-ayuda">Con el teclado: enfoque el gráfico y use las flechas izquierda y derecha para recorrer las semanas.</p>
+    <details>
+      <summary>Ver datos del gráfico como tabla</summary>
+      <div class="tabla-scroll" id="tabla-tend"></div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="t-dep">
+    <h2 id="t-dep">Casos por departamento y DIRIS</h2>
+    <p class="ayuda">Pulse el encabezado de una columna para ordenar.</p>
+    <div class="tabla-scroll" id="tabla-dep" style="max-height:none"></div>
+  </section>
+
+  <div class="dos">
+    <section class="card" aria-labelledby="t-edad">
+      <h2 id="t-edad">Por etapa de vida</h2>
+      <div id="tabla-edad"></div>
+    </section>
+    <section class="card" aria-labelledby="t-sexo">
+      <h2 id="t-sexo">Por sexo</h2>
+      <div id="tabla-sexo"></div>
+    </section>
+  </div>
+
+  <p class="fuente">Fuente: <a href="https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html">CDC-MINSA, Sala situacional diaria de dengue</a>. Los casos incluyen confirmados y probables. Elaboración: Agencia Andina.</p>
+</main>
+</div>
+
+<!-- Datos de respaldo (se usan si la API no responde) -->
+<script id="datos-muestra" type="application/json">{"fuente": "CDC-MINSA / DGE - Sala situacional diaria de dengue", "url": "https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html", "corte": {"fecha": "01-12-2026", "hora": "08:00"}, "extraido_en": "2026-12-02T19:00:00Z", "nacional": {"nombre": "Nacional", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 135833, "casos_confirmados": 93050, "casos_probables": 42783, "fallecidos_por_dengue": 143, "fallecidos_en_investigacion": 51, "estimacion_de_recuperados": 126871}, "tendencia_semanal": {"categorias": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53"], "series": [{"nombre": "2023", "valores": [1504, 1385, 1722, 1623, 1759, 1989, 2128, 2325, 2336, 2385, 2838, 3616, 3955, 4221, 6306, 7333, 8385, 11348, 14508, 19269, 17311, 17274, 15031, 12809, 10484, 8317, 7731, 7197, 6342, 4765, 4987, 4656, 3982, 3570, 3110, 2846, 2537, 2096, 1893, 1775, 1605, 1574, 1409, 1387, 1556, 1530, 1590, 1539, 1364, 1253, 1119, 1067, null]}, {"nombre": "2024", "valores": [1623, 1751, 2212, 2734, 3818, 5350, 7485, 10442, 13865, 15274, 18037, 18440, 17586, 21628, 21182, 21351, 17155, 14917, 12189, 9352, 6558, 4148, 2828, 2054, 1623, 990, 904, 695, 525, 391, 424, 413, 440, 444, 402, 469, 432, 427, 356, 480, 419, 474, 604, 681, 824, 969, 1133, 975, 1069, 1044, 1005, 940, null]}, {"nombre": "2025", "valores": [892, 1191, 1378, 1350, 1296, 1284, 1091, 1061, 983, 1150, 1232, 1315, 1389, 1782, 1779, 1541, 1484, 1145, 1112, 911, 700, 610, 577, 459, 475, 400, 408, 332, 309, 225, 242, 249, 235, 215, 220, 244, 206, 269, 205, 210, 216, 222, 202, 205, 288, 300, 336, 298, 304, 377, 325, 287, 337]}, {"nombre": "2026 Conf.", "valores": [426, 460, 465, 463, 484, 655, 572, 580, 704, 758, 898, 978, 1025, 1332, 1559, 1754, 1444, 1532, 1734, 1795, 1776, 1782, 1761, 1681, 1456, 1477, 1572, 1535, 1414, 1601, 1910, 2100, 2190, 2103, 2290, 2540, 2649, 2804, 3434, 3622, 4082, 4727, 5058, 5573, 5568, 4942, 1770, 15, null, null, null, null, null]}, {"nombre": "2026 Prob.", "valores": [1, 4, 9, 10, 8, 14, 18, 23, 24, 23, 27, 19, 24, 25, 30, 30, 28, 34, 43, 37, 37, 50, 56, 65, 37, 37, 43, 46, 59, 48, 89, 110, 176, 406, 515, 547, 683, 786, 952, 1196, 1822, 2514, 3496, 5894, 7596, 8727, 6206, 159, null, null, null, null, null]}]}, "por_departamento": [{"Departamento": "AMAZONAS", "Total de casos": 3547, "Incidencia x 100 mil": 810.81, "Total de fallecidos": 6, "Letalidad (%)": 0.17}, {"Departamento": "ANCASH", "Total de casos": 5295, "Incidencia x 100 mil": 440.73, "Total de fallecidos": 10, "Letalidad (%)": 0.19}, {"Departamento": "APURIMAC", "Total de casos": 12, "Incidencia x 100 mil": 2.86, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "AREQUIPA", "Total de casos": 6, "Incidencia x 100 mil": 0.36, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "AYACUCHO", "Total de casos": 86, "Incidencia x 100 mil": 12.94, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CAJAMARCA", "Total de casos": 1275, "Incidencia x 100 mil": 88.25, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CALLAO", "Total de casos": 715, "Incidencia x 100 mil": 57.7, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "CUSCO", "Total de casos": 890, "Incidencia x 100 mil": 63.55, "Total de fallecidos": 3, "Letalidad (%)": 0.34}, {"Departamento": "DIRIS LIMA CENTRO", "Total de casos": 2457, "Incidencia x 100 mil": 83.59, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "DIRIS LIMA ESTE", "Total de casos": 864, "Incidencia x 100 mil": 48.17, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "DIRIS LIMA NORTE", "Total de casos": 6645, "Incidencia x 100 mil": 205.48, "Total de fallecidos": 7, "Letalidad (%)": 0.11}, {"Departamento": "DIRIS LIMA SUR", "Total de casos": 3274, "Incidencia x 100 mil": 126.32, "Total de fallecidos": 1, "Letalidad (%)": 0.03}, {"Departamento": "HUANUCO", "Total de casos": 2009, "Incidencia x 100 mil": 272.08, "Total de fallecidos": 1, "Letalidad (%)": 0.05}, {"Departamento": "ICA", "Total de casos": 1067, "Incidencia x 100 mil": 97.58, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "JUNIN", "Total de casos": 2581, "Incidencia x 100 mil": 187.59, "Total de fallecidos": 3, "Letalidad (%)": 0.12}, {"Departamento": "LA LIBERTAD", "Total de casos": 27946, "Incidencia x 100 mil": 1287.43, "Total de fallecidos": 31, "Letalidad (%)": 0.11}, {"Departamento": "LAMBAYEQUE", "Total de casos": 23106, "Incidencia x 100 mil": 1669.94, "Total de fallecidos": 58, "Letalidad (%)": 0.25}, {"Departamento": "LIMA REGIÓN", "Total de casos": 766, "Incidencia x 100 mil": 74.17, "Total de fallecidos": 1, "Letalidad (%)": 0.13}, {"Departamento": "LORETO", "Total de casos": 5455, "Incidencia x 100 mil": 510.72, "Total de fallecidos": 6, "Letalidad (%)": 0.11}, {"Departamento": "MADRE DE DIOS", "Total de casos": 3811, "Incidencia x 100 mil": 1790.25, "Total de fallecidos": 11, "Letalidad (%)": 0.29}, {"Departamento": "MOQUEGUA****", "Total de casos": 1, "Incidencia x 100 mil": 0.49, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "PASCO", "Total de casos": 1459, "Incidencia x 100 mil": 552.35, "Total de fallecidos": 3, "Letalidad (%)": 0.21}, {"Departamento": "PIURA", "Total de casos": 22538, "Incidencia x 100 mil": 1026.82, "Total de fallecidos": 23, "Letalidad (%)": 0.1}, {"Departamento": "PUNO", "Total de casos": 28, "Incidencia x 100 mil": 2.33, "Total de fallecidos": 0, "Letalidad (%)": 0}, {"Departamento": "SAN MARTIN", "Total de casos": 11319, "Incidencia x 100 mil": 1181.43, "Total de fallecidos": 19, "Letalidad (%)": 0.17}, {"Departamento": "TUMBES", "Total de casos": 3434, "Incidencia x 100 mil": 1023.96, "Total de fallecidos": 2, "Letalidad (%)": 0.06}, {"Departamento": "UCAYALI", "Total de casos": 5247, "Incidencia x 100 mil": 794.84, "Total de fallecidos": 9, "Letalidad (%)": 0.17}, {"Departamento": "TOTAL", "Total de casos": 135833, "Incidencia x 100 mil": 392.08, "Total de fallecidos": 194, "Letalidad (%)": 0.14}], "por_sexo": [{"Sexo": "Femenino", "Casos total": 73063, "Fallecidos total": 119}, {"Sexo": "Masculino", "Casos total": 62770, "Fallecidos total": 75}], "por_etapa_de_vida": [{"Etapa de vida": "Niños (0 - 11 años)", "Casos total": 26653, "Fallecidos total": 40}, {"Etapa de vida": "Adolescentes (12 - 17 años)", "Casos total": 20784, "Fallecidos total": 12}, {"Etapa de vida": "Joven (18 - 29 años)", "Casos total": 28802, "Fallecidos total": 27}, {"Etapa de vida": "Adulto (30 - 59 años)", "Casos total": 48090, "Fallecidos total": 51}, {"Etapa de vida": "Adulto mayor (60 + años)", "Casos total": 11504, "Fallecidos total": 64}]}, "departamentos": {"la-libertad": {"nombre": "LA LIBERTAD", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 27946, "casos_confirmados": 18607, "casos_probables": 9339, "fallecidos_por_dengue": 22, "fallecidos_en_investigacion": 9, "estimacion_de_recuperados": 26807}}, "lambayeque": {"nombre": "LAMBAYEQUE", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 23106, "casos_confirmados": 13590, "casos_probables": 9516, "fallecidos_por_dengue": 45, "fallecidos_en_investigacion": 13, "estimacion_de_recuperados": 22001}}, "piura": {"nombre": "PIURA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 22538, "casos_confirmados": 12853, "casos_probables": 9685, "fallecidos_por_dengue": 13, "fallecidos_en_investigacion": 10, "estimacion_de_recuperados": 21153}}, "lima-metropolitana": {"nombre": "LIMA METROPOLITANA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 13240, "casos_confirmados": 7910, "casos_probables": 5330, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 11736}}, "san-martin": {"nombre": "SAN MARTIN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 11319, "casos_confirmados": 10532, "casos_probables": 787, "fallecidos_por_dengue": 19, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 10767}}, "loreto": {"nombre": "LORETO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5455, "casos_confirmados": 4460, "casos_probables": 995, "fallecidos_por_dengue": 4, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 4887}}, "ancash": {"nombre": "ANCASH", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5295, "casos_confirmados": 4049, "casos_probables": 1246, "fallecidos_por_dengue": 3, "fallecidos_en_investigacion": 7, "estimacion_de_recuperados": 4360}}, "ucayali": {"nombre": "UCAYALI", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 5247, "casos_confirmados": 3848, "casos_probables": 1399, "fallecidos_por_dengue": 8, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 4973}}, "madre-de-dios": {"nombre": "MADRE DE DIOS", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3811, "casos_confirmados": 2673, "casos_probables": 1138, "fallecidos_por_dengue": 11, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 3685}}, "amazonas": {"nombre": "AMAZONAS", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3547, "casos_confirmados": 3410, "casos_probables": 137, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 3429}}, "tumbes": {"nombre": "TUMBES", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3434, "casos_confirmados": 2126, "casos_probables": 1308, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 3258}}, "junin": {"nombre": "JUNIN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2581, "casos_confirmados": 2481, "casos_probables": 100, "fallecidos_por_dengue": 2, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 2406}}, "huanuco": {"nombre": "HUANUCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2009, "casos_confirmados": 1624, "casos_probables": 385, "fallecidos_por_dengue": 1, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 1785}}, "pasco": {"nombre": "PASCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1459, "casos_confirmados": 1393, "casos_probables": 66, "fallecidos_por_dengue": 1, "fallecidos_en_investigacion": 2, "estimacion_de_recuperados": 1402}}, "cajamarca": {"nombre": "CAJAMARCA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1275, "casos_confirmados": 835, "casos_probables": 440, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 1059}}, "ica": {"nombre": "ICA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1067, "casos_confirmados": 794, "casos_probables": 273, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 924}}, "cusco": {"nombre": "CUSCO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 890, "casos_confirmados": 742, "casos_probables": 148, "fallecidos_por_dengue": 2, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 777}}, "lima-región": {"nombre": "LIMA REGIÓN", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 766, "casos_confirmados": 563, "casos_probables": 203, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 666}}, "callao": {"nombre": "CALLAO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 715, "casos_confirmados": 450, "casos_probables": 265, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 643}}, "ayacucho": {"nombre": "AYACUCHO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 86, "casos_confirmados": 81, "casos_probables": 5, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 83}}, "puno": {"nombre": "PUNO", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 28, "casos_confirmados": 19, "casos_probables": 9, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 27}}, "apurimac": {"nombre": "APURIMAC", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 12, "casos_confirmados": 9, "casos_probables": 3, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 9}}, "arequipa": {"nombre": "AREQUIPA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 6, "casos_confirmados": 1, "casos_probables": 5, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": null}}, "moquegua": {"nombre": "MOQUEGUA", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 1, "casos_confirmados": 0, "casos_probables": 1, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 0}}}, "diris": {"diris-lima-norte": {"nombre": "DIRIS Lima Norte", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 6645, "casos_confirmados": 3668, "casos_probables": 2977, "fallecidos_por_dengue": 6, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 5969}}, "diris-lima-sur": {"nombre": "DIRIS Lima Sur", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 3274, "casos_confirmados": 1959, "casos_probables": 1315, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 1, "estimacion_de_recuperados": 2859}}, "diris-lima-centro": {"nombre": "DIRIS Lima Centro", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 2457, "casos_confirmados": 1711, "casos_probables": 746, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 2161}}, "diris-lima-este": {"nombre": "DIRIS Lima Este", "resumen": {"fecha_de_corte": "01-12-2026", "hora_de_corte_peru": "08:00", "casos_totales": 864, "casos_confirmados": 572, "casos_probables": 292, "fallecidos_por_dengue": 0, "fallecidos_en_investigacion": 0, "estimacion_de_recuperados": 747}}}}</script>
+
+<script>
+(() => {
+  // URL del JSON resumido: /api/dengue/resumen o data/dengue-resumen.json
+  const API_EXPLICITA = document.documentElement.dataset.api || new URLSearchParams(location.search).get('api') || '';
+  // Sin configuración: si la página está publicada junto a la API (p. ej. en Netlify), usa /api/dengue/resumen
+  const API = API_EXPLICITA || (/^https?:$/.test(location.protocol) ? '/api/dengue/resumen' : '');
+  const INTERVALO = 10 * 60 * 1000;
+  const _f = new Intl.NumberFormat('en-US'), _d = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  // Miles con espacio fino (como la fuente: 135 833) y punto decimal
+  const fmt = { format: (v) => _f.format(v).replace(/,/g, '\u202f') };
+  const fmtDec = { format: (v) => _d.format(v).replace(/,/g, '\u202f') };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const n = (v) => (v == null || v === '' ? '—' : fmt.format(v));
+
+  let datos = null, firma = null, zona = 'nacional';
+  const visibles = new Set(['2024', '2025', '2026 Conf.', '2026 Prob.']);
+  const COLOR = { '2023': 'var(--series-3)', '2024': 'var(--series-4)', '2025': 'var(--series-5)', '2026 Conf.': 'var(--series-1)', '2026 Prob.': 'var(--series-2)' };
+  const DASH = { '2023': '2 4', '2024': '6 4', '2025': '1 3', '2026 Conf.': '', '2026 Prob.': '' };
+  const ETQ = { '2026 Conf.': '2026 confirmados', '2026 Prob.': '2026 probables' };
+
+  // ---------- Selector de zona ----------
+  function llenarSelector() {
+    const sel = $('zona'); const actual = zona;
+    const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+    const orden = (o) => Object.entries(o).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es'));
+    sel.innerHTML = opt('nacional', 'Todo el Perú') +
+      `<optgroup label="Departamentos">${orden(datos.departamentos).map(([k, v]) => opt('d:' + k, titulo(v.nombre))).join('')}</optgroup>` +
+      `<optgroup label="Lima Metropolitana por DIRIS">${orden(datos.diris).map(([k, v]) => opt('r:' + k, v.nombre)).join('')}</optgroup>`;
+    sel.value = actual;
+  }
+  const titulo = (s) => s.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y) /g, (m) => m.toLowerCase());
+  const zonaDatos = () => zona === 'nacional' ? datos.nacional :
+    zona.startsWith('d:') ? datos.departamentos[zona.slice(2)] : datos.diris[zona.slice(2)];
+
+  // ---------- KPIs ----------
+  function pintarKpis() {
+    const r = zonaDatos().resumen || {};
+    const items = [
+      ['Casos totales', r.casos_totales, true],
+      ['Confirmados', r.casos_confirmados], ['Probables', r.casos_probables],
+      ['Fallecidos por dengue', r.fallecidos_por_dengue], ['Fallecidos en investigación', r.fallecidos_en_investigacion],
+    ];
+    $('kpis').innerHTML = items.map(([t, v, d]) => `<div class="kpi${d ? ' destacado' : ''}"><dt>${t}</dt><dd>${n(v)}</dd></div>`).join('');
+  }
+
+  // ---------- Gráfico de líneas (SVG) ----------
+  let sel = -1;
+  function pintarGrafico() {
+    const z = zonaDatos();
+    const t = z.tendencia_semanal || datos.nacional.tendencia_semanal;
+    $('tend-nota').textContent = (z.tendencia_semanal || zona === 'nacional' ? '' : 'Se muestra la curva nacional (no hay serie para esta zona). ') +
+      'Comparación de 2026 con los tres años anteriores. Las últimas semanas pueden subir cuando lleguen notificaciones tardías.';
+    const series = t.series.filter((s) => visibles.has(s.nombre));
+    const cats = t.categorias;
+    const el = $('grafico');
+    const W = Math.max(280, el.clientWidth || 960), H = Math.round(Math.min(380, Math.max(260, W * 0.55)));
+    const angosto = W < 520, m = { t: 16, r: 12, b: 40, l: angosto ? 46 : 58 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const max = Math.max(10, ...series.flatMap((s) => s.valores.filter((v) => v != null)));
+    const paso = niceStep(max / 5); const ymax = Math.ceil(max / paso) * paso;
+    const x = (i) => m.l + (i / (cats.length - 1)) * iw;
+    const y = (v) => m.t + ih - (v / ymax) * ih;
+
+    let g = '';
+    for (let v = 0; v <= ymax; v += paso) {
+      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+        `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${fmt.format(v)}</text>`;
+    }
+    const cada = angosto ? 8 : 4;
+    cats.forEach((c, i) => { if (i % cada === 0 || i === cats.length - 1) g += `<text x="${x(i)}" y="${H - m.b + 18}" text-anchor="middle">${c}</text>`; });
+    g += `<text x="${m.l + iw / 2}" y="${H - 4}" text-anchor="middle">Semana epidemiológica</text>`;
+
+    // líneas: los años pasados primero, 2026 encima
+    const orden = [...series].sort((a, b) => (a.nombre.startsWith('2026') ? 1 : 0) - (b.nombre.startsWith('2026') ? 1 : 0));
+    for (const s of orden) {
+      let d = '', abierto = false;
+      s.valores.forEach((v, i) => { if (v == null) { abierto = false; return; } d += (abierto ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); abierto = true; });
+      const w = s.nombre.startsWith('2026') ? 2.5 : 2;
+      g += `<path d="${d}" fill="none" stroke="var(--surface-1)" stroke-width="${w + 3}" stroke-linejoin="round"/>` +
+           `<path d="${d}" fill="none" stroke="${COLOR[s.nombre]}" stroke-width="${w}" stroke-dasharray="${DASH[s.nombre]}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+    g += `<g id="cruz" style="display:none"><line id="cruz-l" y1="${m.t}" y2="${m.t + ih}" stroke="var(--text-secondary)" stroke-width="1"/><g id="cruz-p"></g></g>`;
+    g += `<rect id="zona-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg><div class="tip" id="tip"></div>`;
+    el.setAttribute('aria-label', resumenGrafico(t, z));
+
+    const svg = el.querySelector('svg');
+    const mostrar = (i) => {
+      sel = i; const cx = x(i);
+      $('cruz').style.display = '';
+      $('cruz-l').setAttribute('x1', cx); $('cruz-l').setAttribute('x2', cx);
+      $('cruz-p').innerHTML = series.filter((s) => s.valores[i] != null).map((s) =>
+        `<circle cx="${cx}" cy="${y(s.valores[i])}" r="5" fill="${COLOR[s.nombre]}" stroke="var(--surface-1)" stroke-width="2"/>`).join('');
+      const tip = $('tip');
+      tip.innerHTML = `<b>Semana ${cats[i]}</b>` + series.map((s) =>
+        `<div class="fila"><span><i class="punto" style="background:${COLOR[s.nombre]}"></i>${ETQ[s.nombre] || s.nombre}</span><span>${n(s.valores[i])}</span></div>`).join('');
+      tip.style.display = 'block';
+      const r = svg.getBoundingClientRect(), k = r.width / W;
+      let left = cx * k + 14; if (left + tip.offsetWidth > r.width) left = cx * k - tip.offsetWidth - 14;
+      tip.style.left = left + 'px'; tip.style.top = (m.t * k + 4) + 'px';
+      $('anuncio-tip') && ($('anuncio-tip').textContent = tip.innerText.replace(/\n/g, ', '));
+    };
+    const ocultar = () => { $('cruz').style.display = 'none'; $('tip').style.display = 'none'; };
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect(); const px = (e.clientX - r.left) * (W / r.width);
+      const i = Math.round(((px - m.l) / iw) * (cats.length - 1));
+      if (i >= 0 && i < cats.length) mostrar(i);
+    });
+    svg.addEventListener('pointerleave', ocultar);
+    el.onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === 'Escape') return ocultar();
+      const ult = ultimaSemana(t);
+      if (sel < 0) sel = ult;
+      else if (e.key === 'ArrowLeft') sel = Math.max(0, sel - 1);
+      else if (e.key === 'ArrowRight') sel = Math.min(cats.length - 1, sel + 1);
+      else if (e.key === 'Home') sel = 0; else sel = ult;
+      mostrar(sel);
+    };
+    el.onblur = ocultar;
+
+    // tabla alternativa
+    const cols = t.series;
+    $('tabla-tend').innerHTML = `<table><caption>Casos de dengue por semana epidemiológica${zona === 'nacional' || !z.tendencia_semanal ? ', Perú' : ', ' + esc(z.nombre)}</caption>
+      <thead><tr><th scope="col">Semana</th>${cols.map((s) => `<th scope="col">${ETQ[s.nombre] || s.nombre}</th>`).join('')}</tr></thead>
+      <tbody>${cats.map((c, i) => `<tr><th scope="row">${c}</th>${cols.map((s) => `<td>${n(s.valores[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  const niceStep = (r) => { const p = Math.pow(10, Math.floor(Math.log10(r))); const f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  const ultimaSemana = (t) => { const s = t.series.find((s) => s.nombre === '2026 Conf.') || t.series[0]; let u = 0; s.valores.forEach((v, i) => { if (v != null) u = i; }); return u; };
+  function resumenGrafico(t, z) {
+    const conf = t.series.find((s) => s.nombre === '2026 Conf.'), prob = t.series.find((s) => s.nombre === '2026 Prob.');
+    if (!conf) return 'Gráfico de casos de dengue por semana.';
+    let pico = 0, ps = 0;
+    conf.valores.forEach((v, i) => { const tot = (v || 0) + ((prob && prob.valores[i]) || 0); if (tot > pico) { pico = tot; ps = i; } });
+    return `Gráfico de líneas de casos de dengue por semana epidemiológica${z.tendencia_semanal ? ' en ' + z.nombre : ' en el Perú'}, de 2023 a 2026. ` +
+      `En 2026 el mayor número de casos se registró en la semana ${t.categorias[ps]}, con ${fmt.format(pico)} casos entre confirmados y probables. Los datos completos están en la tabla que sigue al gráfico.`;
+  }
+
+  function pintarLeyenda() {
+    const t = datos.nacional.tendencia_semanal;
+    $('leyenda').innerHTML = '<legend>Series mostradas</legend>' + t.series.map((s) =>
+      `<label><input type="checkbox" value="${esc(s.nombre)}" ${visibles.has(s.nombre) ? 'checked' : ''}>
+       <span class="muestra-linea" style="border-color:${COLOR[s.nombre]};border-top-style:${DASH[s.nombre] ? 'dashed' : 'solid'}" aria-hidden="true"></span>${ETQ[s.nombre] || s.nombre}</label>`).join('');
+    $('leyenda').onchange = (e) => { e.target.checked ? visibles.add(e.target.value) : visibles.delete(e.target.value); pintarGrafico(); };
+  }
+
+  // ---------- Tabla por departamento (ordenable) ----------
+  let orden = { col: 'Total de casos', dir: 'descending' };
+  function pintarDep() {
+    const filas = datos.nacional.por_departamento || [];
+    const total = filas.find((f) => /^total$/i.test(f.Departamento));
+    const resto = filas.filter((f) => f !== total).slice().sort((a, b) => {
+      const va = a[orden.col], vb = b[orden.col];
+      const c = typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb), 'es');
+      return orden.dir === 'ascending' ? c : -c;
+    });
+    const max = Math.max(...resto.map((f) => f['Total de casos'] || 0));
+    const cols = [['Departamento', 'Departamento / DIRIS'], ['Total de casos', 'Casos'], ['Incidencia x 100 mil', 'Incidencia por 100 000 hab.'], ['Total de fallecidos', 'Fallecidos'], ['Letalidad (%)', 'Letalidad (%)']];
+    const th = ([k, t]) => `<th scope="col" ${orden.col === k ? `aria-sort="${orden.dir}"` : ''}><button type="button" data-col="${esc(k)}">${t}</button></th>`;
+    const nombre = (s) => titulo(String(s).replace(/\*+/g, '')).replace(/^Diris/, 'DIRIS');
+    $('tabla-dep').innerHTML = `<table><caption>Casos y fallecidos por dengue según departamento, 2026</caption>
+      <thead><tr>${cols.map(th).join('')}</tr></thead>
+      <tbody>${resto.map((f) => `<tr><th scope="row" style="font-weight:400">${esc(nombre(f.Departamento))}</th>
+        <td class="celda-barra"><span class="barra" style="width:${Math.max(2, (f['Total de casos'] / max) * 110)}px" aria-hidden="true"></span>${n(f['Total de casos'])}</td>
+        <td>${fmtDec.format(f['Incidencia x 100 mil'])}</td><td>${n(f['Total de fallecidos'])}</td><td>${fmtDec.format(f['Letalidad (%)'])}</td></tr>`).join('')}
+      ${total ? `<tr class="total"><th scope="row">Total</th><td class="celda-barra">${n(total['Total de casos'])}</td><td>${fmtDec.format(total['Incidencia x 100 mil'])}</td><td>${n(total['Total de fallecidos'])}</td><td>${fmtDec.format(total['Letalidad (%)'])}</td></tr>` : ''}
+      </tbody></table>`;
+    $('tabla-dep').querySelectorAll('th button').forEach((b) => b.onclick = () => {
+      const c = b.dataset.col;
+      orden = { col: c, dir: orden.col === c && orden.dir === 'descending' ? 'ascending' : (c === 'Departamento' ? 'ascending' : 'descending') };
+      pintarDep();
+      $('tabla-dep').querySelector(`button[data-col="${CSS.escape(c)}"]`).focus();
+    });
+  }
+
+  function pintarPequenas() {
+    const tabla = (filas, clave, cap) => {
+      const tot = filas.reduce((a, f) => a + (f['Casos total'] || 0), 0);
+      return `<table><caption class="sr-only">${cap}</caption><thead><tr><th scope="col">${clave}</th><th scope="col">Casos</th><th scope="col">%</th><th scope="col">Fallecidos</th></tr></thead>
+      <tbody>${filas.map((f) => `<tr><th scope="row" style="font-weight:400">${esc(f[clave])}</th><td>${n(f['Casos total'])}</td><td>${fmtDec.format((f['Casos total'] / tot) * 100)}</td><td>${n(f['Fallecidos total'])}</td></tr>`).join('')}</tbody></table>`;
+    };
+    $('tabla-edad').innerHTML = '<div class="tabla-scroll" style="max-height:none">' + tabla(datos.nacional.por_etapa_de_vida || [], 'Etapa de vida', 'Casos y fallecidos por etapa de vida, Perú 2026') + '</div>';
+    $('tabla-sexo').innerHTML = '<div class="tabla-scroll" style="max-height:none">' + tabla(datos.nacional.por_sexo || [], 'Sexo', 'Casos y fallecidos por sexo, Perú 2026') + '</div>';
+  }
+
+  function pintarTodo() {
+    $('corte').textContent = datos.corte ? `${datos.corte.fecha}, ${datos.corte.hora} h` : '—';
+    llenarSelector(); pintarKpis(); pintarLeyenda(); pintarGrafico(); pintarDep(); pintarPequenas();
+  }
+
+  // ---------- Carga y actualización cada 10 minutos ----------
+  async function cargar(inicial) {
+    const estado = $('estado');
+    try {
+      if (!API) throw new Error('sin-api');
+      const r = await fetch(API + (API.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const nuevo = await r.json();
+      const f = JSON.stringify([nuevo.corte, nuevo.nacional && nuevo.nacional.resumen]);
+      const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      estado.dataset.estado = 'ok';
+      if (f !== firma) {
+        const antes = datos && datos.nacional.resumen.casos_totales;
+        datos = nuevo; firma = f; pintarTodo();
+        if (!inicial) $('anuncio').textContent = `Cifras actualizadas al ${nuevo.corte.fecha}: ${fmt.format(nuevo.nacional.resumen.casos_totales)} casos en total` + (antes ? `, ${fmt.format(nuevo.nacional.resumen.casos_totales - antes)} más que en la versión anterior.` : '.');
+      }
+      estado.textContent = `Datos comprobados a las ${hora}`;
+    } catch (e) {
+      if (!datos) {
+        datos = JSON.parse($('datos-muestra').textContent); pintarTodo();
+        if (e.message === 'sin-api' || !API_EXPLICITA) { $('aviso-demo').hidden = false; e.message = 'sin-api'; }
+      }
+      estado.dataset.estado = e.message === 'sin-api' ? 'ok' : 'error';
+      estado.textContent = e.message === 'sin-api' ? 'Datos de muestra' : 'No se pudo comprobar; se muestran los últimos datos';
+    }
+  }
+  let anchoPrevio = 0; const ro = new ResizeObserver(() => { const w = $('grafico').clientWidth; if (datos && Math.abs(w - anchoPrevio) > 4) { anchoPrevio = w; pintarGrafico(); } }); ro.observe($('grafico'));
+  $('zona').addEventListener('change', (e) => { zona = e.target.value; pintarKpis(); pintarGrafico(); });
+  cargar(true);
+  setInterval(() => { if (!document.hidden) cargar(false); }, INTERVALO);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(false); });
+})();
+</script>
+</body>
+</html>
